@@ -18,3 +18,9 @@ The API stores a single versioned document up to 500 KB. Concurrent edits from s
 Click a folder row to collapse or expand it. Search reveals matching links even in collapsed folders. Standalone rows open their destination in a new tab.
 
 In Admin mode, Add link defaults to Standalone link. Use the plus beside a folder to add directly to it. Edit a link through its three-dot menu to change Location, icon or color. Folder icons and colors are editable too. Existing categories and links need no migration.
+
+## Team groups and ordering
+
+Sign in as Admin and choose New group. Assign a group when creating or editing a category or standalone link. Existing items start in Ungrouped. Removing a group preserves its contents in Ungrouped.
+
+Clear search to show the drag handles. Drag a handle to the top or bottom half of a row to place it before or after that row. Drop on a group heading or an empty group to append. With a handle focused, use Up or Down to reorder in the group. Changes save automatically and everyone sees the saved order on refresh. Groups organize the public directory and do not restrict access.

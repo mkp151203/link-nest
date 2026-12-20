@@ -19,6 +19,10 @@ test('public reads, protected writes and stale saves',async t=>{
  const doc={version:0,data:[{name:'Experience Catalogue',links:[{name:'Main',url:'https://example.org'}]}]}
  doc.data.push({name:'Standalone',url:'https://example.net',symbol:'star',color:2})
  assert.equal(await request('PUT',doc),401)
+ doc.teams=["Design"]
+ doc.data[0].team="Unknown"
+ assert.equal(await request("PUT",doc,"test-only"),400)
+ doc.data[0].team="Design"
  assert.equal(await request('POST',null,'test-only'),204)
  assert.equal(await request('PUT',doc,'test-only'),204)
  assert.equal(await request('PUT',doc,'test-only'),409)

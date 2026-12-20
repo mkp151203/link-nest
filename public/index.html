@@ -67,10 +67,23 @@ section>.row{margin:0;padding-right:12px;gap:4px}
 #picker [aria-pressed=true]{outline:2px solid #6653e8;outline-offset:1px}
 #picker .swatch{width:30px;height:30px;border-radius:50%}
 #editor label{margin:14px 0}
+
+.toolbar{flex-wrap:wrap}
+.teamTitle{margin-top:28px;color:#59517c}
+.teamTitle h2{font-size:18px;letter-spacing:0}
+.team{padding:1px 0;border-radius:12px}
+.team p{border:1px dashed #c7c9dd;border-radius:12px;padding:18px;text-align:center}
+.grip{touch-action:none;cursor:grab;margin-left:6px;user-select:none}
+.grip:active{cursor:grabbing}
+.moving{opacity:.45}
+.before{box-shadow:0 -4px #6751e5}
+.after{box-shadow:0 4px #6751e5}
+.drop{outline:2px dashed #6751e5;background:#f0edff}
+@media(max-width:520px){.entry{gap:6px;padding:10px 4px;font-size:15px}.entry .tile{width:32px;height:32px}section>.row{gap:0;padding-right:4px}}
 </style>
 <header><nav><div class="brand"><div class="tile" id="logo"></div>Linknest</div><div class="search"><input id="query" type="search" aria-label="Search links" placeholder="Search links..."></div></nav></header>
 <main>
-<div class="row toolbar"><h1>Shared links</h1><button id="admin" disabled>Admin</button><button hidden id="category">New category</button><button hidden id="add" class="primary">Add link</button></div>
+<div class="row toolbar"><h1>Shared links</h1><button id="admin" disabled>Admin</button><button hidden id="newTeam">New group</button><button hidden id="category">New category</button><button hidden id="add" class="primary">Add link</button></div>
 <div id="groups" aria-live="polite">Loading links…</div>
 <dialog id="login"><form id="auth"><h2>Manage shared links</h2>
 <label>Admin password<input type="password" id="password" required autocomplete="current-password"></label>
@@ -83,11 +96,17 @@ section>.row{margin:0;padding-right:12px;gap:4px}
 <label>URL<input id="address" placeholder="https://example.com" inputmode="url"></label>
 <label>Location<select id="choice"></select></label>
 </div>
-<div id="picker"></div><div class="row"><button type="button" id="remove">Delete</button><button type="button" class="end" id="cancel">Cancel</button><button class="primary" id="save">Save</button></div>
+<label id="teamLabel">Group<select id="teamChoice"></select></label><div id="picker"></div><div class="row"><button type="button" id="remove">Delete</button><button type="button" class="end" id="cancel">Cancel</button><button class="primary" id="save">Save</button></div>
 </form></dialog>
+<dialog id="teamDialog"><form id="teamForm">
+<h2 id="teamTitle"></h2><label>Group name<input id="teamName" maxlength="100" required placeholder="e.g. Design team"></label>
+<div class="row"><button type="button" id="deleteTeam">Delete</button><button type="button" class="end" onclick="this.closest('dialog').close()">Cancel</button><button class="primary">Save</button></div>
+</form></dialog>
+<script src="/teams.js"></script>
 <script>
 const $=id=>document.getElementById(id)
 const paths={
+grip:'M9 6h.3M15 6h.3M9 12h.3M15 12h.3M9 18h.3M15 18h.3',
 chevron:'M9 5l7 7-7 7',
 star:'M12 2l3 7 7 .5-5.5 5 2 7-6.5-4-6.5 4 2-7-5.5-5L9 9Z',
 globe:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-8 10 0 20 8-10 0-20',
@@ -104,7 +123,7 @@ code:'M7 7l-5 5 5 5M17 7l5 5-5 5M14 4l-4 16',
 layers:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
 book:'M5 21V5q0-2 2-2h12v15H8q-3 0-3 3h14M9 8h6'
 }
-function icon(key){return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(key==='dots'?3:1.8)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[key]+'"/></svg>'}
+function icon(key){return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(key==='dots'||key==='grip'?3:1.8)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[key]+'"/></svg>'}
 $('logo').innerHTML=icon('chain')
 $('query').insertAdjacentHTML('beforebegin',icon('search'))
 $('category').insertAdjacentHTML('afterbegin',icon('folder'))
@@ -148,14 +167,15 @@ function picker(style){
 }
 function render(){
  if(!ready)return
- $('category').hidden=$('add').hidden=!password
+ $('newTeam').hidden=$('category').hidden=$('add').hidden=!password
  $('admin').textContent=password?'Sign out':'Admin'
  const q=$('query').value.trim().toLowerCase(),root=$('groups')
  root.replaceChildren()
+ const panels=new Map([...teams,''].map(name=>[name,teamPanel(name)]))
  data.forEach((group,i)=>{
  const folder=Array.isArray(group.links)
- const matches=(folder?group.links:[group]).filter(l=>[group.name,l.name,l.url].join(' ').toLowerCase().includes(q))
- if(q&&!matches.length&&!group.name.toLowerCase().includes(q))return
+ const matches=(folder?group.links:[group]).filter(l=>[group.team,group.name,l.name,l.url].join(' ').toLowerCase().includes(q))
+ if(q&&!matches.length&&![group.team,group.name].join(' ').toLowerCase().includes(q))return
  const section=document.createElement('section')
  const row=document.createElement('div')
  row.className='row'
@@ -165,7 +185,9 @@ function render(){
  entry.querySelector('strong').textContent=group.name
  row.append(entry)
  section.append(row)
- root.append(section)
+ section.dataset.index=i
+ if(password&&!q)row.prepend(dragHandle(group,section))
+ panels.get(group.team||'').append(section)
  if(!folder){
   entry.href=group.url
   entry.target='_blank'
@@ -202,10 +224,19 @@ function render(){
  }
  if(!group.links.length)section.lastChild.textContent=password?'Use + to add a link.':'No links yet.'
  })
+ for(const panel of panels.values()){
+  if(!panel.querySelector('section')){
+   if(!password||q||!teams.length)continue
+   const hint=document.createElement('p')
+   hint.textContent='Drag folders or standalone links here'
+   panel.append(hint)
+  }
+  root.append(panel)
+ }
  if(!root.children.length)root.innerHTML=q?'<p>No matching links or categories.</p>':!password?'<p>No links shared yet.</p>':'<p>Add a link or create a category to get started.</p>'
 }
 function edit(i,isLink,link){
- const previous=structuredClone(data)
+ const previous=snapshot()
  const commit=()=>persist(previous)
  const group=data[i],item=isLink?link:group
  const field=$('titleField'),url=$('address'),select=$('choice')
@@ -218,8 +249,13 @@ function edit(i,isLink,link){
  const style=appearance(item|| (isLink?{}:{links:[]}),link&&group.links?4*i+group.links.indexOf(link):i<0?data.length:i)
  picker(style)
  select.replaceChildren(new Option('Standalone link (no folder)','root'))
- data.forEach((g,k)=>{if(g.links)select.add(new Option(g.name,k))})
+ data.forEach((g,k)=>{if(g.links)select.add(new Option(g.team?g.team+" / "+g.name:g.name,k))})
  select.value=group?.links?i:'root'
+ const team=$('teamChoice')
+ team.replaceChildren(new Option('Ungrouped',''),...teams.map(t=>new Option(t,t)))
+ team.value=group?.team||''
+ select.onchange=()=>$('teamLabel').hidden=!teams.length||(isLink&&select.value!=='root')
+ select.onchange()
  function detach(){
   if(isLink&&group.links)group.links.splice(group.links.indexOf(link),1)
   else data.splice(i,1)
@@ -241,6 +277,7 @@ function edit(i,isLink,link){
  }catch{url.setCustomValidity('Enter a valid HTTP or HTTPS address.');url.reportValidity();return}
  const target=data[select.value]
  const updated={name,url:dest.href,...style}
+ if(!target)updated.team=team.value
  if(link&&(target===group||(!target&&!group.links)))Object.assign(link,updated)
  else{
   if(link)detach()
@@ -248,25 +285,28 @@ function edit(i,isLink,link){
   else data.push(updated)
  }
  if(target)collapsed.delete(target)
- }else if(group)Object.assign(group,{name,...style})
- else data.push({name,links:[],...style})
+ }else if(group)Object.assign(group,{name,team:team.value,...style})
+ else data.push({name,team:team.value,links:[],...style})
  commit()
  }
  $('modal').showModal();field.focus()
 }
 async function persist(previous){
  const modal=$('modal')
+ document.querySelector('main').inert=true
  modal.inert=true
  try{
-  const response=await fetch('/api/links',{method:'PUT',headers:{Authorization:'Bearer '+password,'Content-Type':'application/json'},body:JSON.stringify({version,data})})
+  const response=await fetch('/api/links',{method:'PUT',headers:{Authorization:'Bearer '+password,'Content-Type':'application/json'},body:JSON.stringify({version,data,teams})})
   if(response.status===409){alert('Another tab saved changes. Reloading the latest links.');location.reload();return}
   if(!response.ok)throw Error()
   version++
   $('query').value=''
  }catch{
-  data=previous
+  data=previous.data
+  teams=previous.teams
   alert('Could not confirm the save. Refresh to check the shared directory.')
  }finally{
+  document.querySelector('main').inert=false
   modal.inert=false
   modal.close()
   render()
@@ -296,6 +336,7 @@ async function load(){
   const response=await fetch('/api/links')
   if(!response.ok)throw Error()
   const result=await response.json()
+  teams=result.teams||[]
   data=result.data
   version=result.version
   ready=true
@@ -306,6 +347,7 @@ async function load(){
 $('cancel').onclick=()=>$('modal').close()
 $('query').oninput=render
 $('add').onclick=()=>edit(-1,true)
+$('newTeam').onclick=()=>editTeam()
 $('category').onclick=()=>edit(data.length,false)
 load()
 </script>

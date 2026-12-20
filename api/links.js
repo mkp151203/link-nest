@@ -38,9 +38,11 @@ module.exports=async function handler(req,res){
   const expected=Buffer.from('Bearer '+secret),actual=Buffer.from(req.headers.authorization||'')
   if(!secret||actual.length!==expected.length||!timingSafeEqual(actual,expected))return res.status(401).end()
   if(req.method==='POST')return res.status(204).end()
-  const {version,data}=req.body||{}
-  if(!Number.isSafeInteger(version)||!Array.isArray(data)||!data.every(g=>Array.isArray(g?.links)?validName(g.name)&&g.links.every(validLink):g?.links===undefined&&validLink(g)))return res.status(400).end()
-  const document=JSON.stringify({version:version+1,data})
+  const {version,data,teams=[]}=req.body||{}
+  if(!Array.isArray(teams)||!teams.every(validName)||new Set(teams).size!==teams.length)return res.status(400).end()
+  const allowed=new Set([...teams,'',undefined])
+  if(!Number.isSafeInteger(version)||!Array.isArray(data)||!data.every(g=>allowed.has(g?.team))||!data.every(g=>Array.isArray(g?.links)?validName(g.name)&&g.links.every(validLink):g?.links===undefined&&validLink(g)))return res.status(400).end()
+  const document=JSON.stringify({version:version+1,data,teams})
   if(Buffer.byteLength(document)>500000)return res.status(413).end()
   const ok=await redis('EVAL',save,1,key,version,document)
   return res.status(ok?204:409).end()
