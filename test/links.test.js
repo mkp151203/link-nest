@@ -17,11 +17,15 @@ test('public reads, protected writes and stale saves',async t=>{
   return handler({method,body,headers:{authorization:'Bearer '+password}},response)
  }
  const doc={version:0,data:[{name:'Experience Catalogue',links:[{name:'Main',url:'https://example.org'}]}]}
+ doc.data.push({name:'Standalone',url:'https://example.net',symbol:'star',color:2})
  assert.equal(await request('PUT',doc),401)
  assert.equal(await request('POST',null,'test-only'),204)
  assert.equal(await request('PUT',doc,'test-only'),204)
  assert.equal(await request('PUT',doc,'test-only'),409)
  assert.deepEqual(await request('GET'),{...doc,version:1})
+ doc.data[1].url='javascript:void(0)'
+ assert.equal(await request('PUT',doc,'test-only'),400)
+ doc.data.pop()
  doc.data[0].links[0].url='javascript:void(0)'
  assert.equal(await request('PUT',doc,'test-only'),400)
 })

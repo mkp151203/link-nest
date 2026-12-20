@@ -51,6 +51,22 @@ label>*{margin-top:7px}
 p{color:#70758a}
 @media(max-width:950px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){main{padding-top:30px}.toolbar{flex-wrap:wrap}h1{width:100%;margin-bottom:10px}.toolbar button{flex:auto;padding:11px 6px}section{margin-top:32px}.grid{grid-template-columns:1fr;gap:10px}a{padding:16px 48px 16px 76px}a .row{position:absolute;left:16px;top:14px}a .row>svg{display:none}b{margin:0 0 5px}article button{bottom:20px}h2{font-size:18px}}
+
+section{margin:12px 0;background:white;border:1px solid #e1e3ed;border-radius:15px;overflow:hidden}
+#groups{margin-top:32px}
+section>.row{margin:0;padding-right:12px;gap:4px}
+.entry{flex:1;min-width:0;display:flex;align-items:center;gap:14px;text-align:left;background:white;border:0;padding:14px 16px;font-size:17px;font-weight:bold}
+.entry:hover{background:#f6f5ff}
+.entry .tile{flex:none}
+.entry strong{overflow-wrap:anywhere}
+.entry>svg{margin-left:auto;color:#73798d;flex:none}
+.entry[aria-expanded=true]>svg{transform:rotate(90deg)}
+.grid{padding:16px;background:#fafaff;border-top:1px solid #eeeef7}
+#picker{display:flex;flex-wrap:wrap;gap:6px;padding:8px 0}
+#picker button{padding:8px}
+#picker [aria-pressed=true]{outline:2px solid #6653e8;outline-offset:1px}
+#picker .swatch{width:30px;height:30px;border-radius:50%}
+#editor label{margin:14px 0}
 </style>
 <header><nav><div class="brand"><div class="tile" id="logo"></div>Linknest</div><div class="search"><input id="query" type="search" aria-label="Search links" placeholder="Search links..."></div></nav></header>
 <main>
@@ -65,13 +81,18 @@ p{color:#70758a}
 <label><span id="caption"></span><input required maxlength="100" id="titleField" pattern=".*\S.*"></label>
 <div id="details">
 <label>URL<input id="address" placeholder="https://example.com" inputmode="url"></label>
-<label>Category<select id="choice"></select></label>
+<label>Location<select id="choice"></select></label>
 </div>
-<div class="row"><button type="button" id="remove">Delete</button><button type="button" class="end" id="cancel">Cancel</button><button class="primary" id="save">Save</button></div>
+<div id="picker"></div><div class="row"><button type="button" id="remove">Delete</button><button type="button" class="end" id="cancel">Cancel</button><button class="primary" id="save">Save</button></div>
 </form></dialog>
 <script>
 const $=id=>document.getElementById(id)
 const paths={
+chevron:'M9 5l7 7-7 7',
+star:'M12 2l3 7 7 .5-5.5 5 2 7-6.5-4-6.5 4 2-7-5.5-5L9 9Z',
+globe:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2q-8 10 0 20 8-10 0-20',
+chart:'M3 3v18h18M8 16v-5M13 16V5M18 16V8',
+mail:'M2 5h20v14H2zM2 6l10 8L22 6',
 chain:'M10 13a5 5 0 0 0 7 .1l4-4a5 5 0 0 0-7-7l-2 2 M14 11a5 5 0 0 0-7-.1l-4 4a5 5 0 0 0 7 7l2-2',
 search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
 folder:'M2 6q0-2 2-2h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2Z',
@@ -95,6 +116,36 @@ function action(symbol,label,fn){
  btn.className='icon';btn.title=label;btn.setAttribute('aria-label',label)
  btn.innerHTML=icon(symbol);btn.onclick=fn;return btn
 }
+const symbols=['folder','chain','screen','server','code','layers','book','star','globe','chart','mail']
+const hues=['Purple','Green','Blue','Orange','Violet','Cyan','Rose','Slate']
+const collapsed=new WeakSet()
+function appearance(item,i){
+ const name=item?.name||''
+ const auto=item?.links?'folder':/frontend/i.test(name)?'screen':/backend/i.test(name)?'server':/docs/i.test(name)?'book':/github/i.test(name)?'code':'chain'
+ return {symbol:symbols.includes(item?.symbol)?item.symbol:auto,color:Number.isInteger(item?.color)&&colors[item.color]?item.color:i%8}
+}
+function tile(item,i){
+ const {symbol,color}=appearance(item,i)
+ return '<span class="tile" style="background:'+colors[color]+'">'+icon(symbol)+'</span>'
+}
+function picker(style){
+ const panel=$('picker')
+ panel.innerHTML='Icon and color<div style="flex-basis:100%"></div>'
+ function option(key,value,label,svg){
+  const b=action(svg,label,()=>{style[key]=value;picker(style)})
+  b.type='button'
+  b.setAttribute('aria-pressed',style[key]===value)
+  if(key==='color'){
+   b.className='swatch'
+   b.innerHTML=''
+   b.style.background=colors[value].split(':')[1]
+  }else b.style.cssText='background:'+colors[style.color]
+  panel.append(b)
+ }
+ symbols.forEach(k=>option('symbol',k,k,k))
+ panel.insertAdjacentHTML('beforeend','<div style="flex-basis:100%"></div>')
+ hues.forEach((h,k)=>option('color',k,h,'chain'))
+}
 function render(){
  if(!ready)return
  $('category').hidden=$('add').hidden=!password
@@ -102,19 +153,47 @@ function render(){
  const q=$('query').value.trim().toLowerCase(),root=$('groups')
  root.replaceChildren()
  data.forEach((group,i)=>{
- const matches=group.links.filter(l=>[group.name,l.name,l.url].join(' ').toLowerCase().includes(q))
+ const folder=Array.isArray(group.links)
+ const matches=(folder?group.links:[group]).filter(l=>[group.name,l.name,l.url].join(' ').toLowerCase().includes(q))
  if(q&&!matches.length&&!group.name.toLowerCase().includes(q))return
  const section=document.createElement('section')
- section.innerHTML='<div class="row">'+icon('folder')+'<h2></h2><small>'+matches.length+'</small></div><div class="grid"></div>'
- const row=section.firstChild
- row.querySelector('h2').textContent=group.name
+ const row=document.createElement('div')
+ row.className='row'
+ const entry=document.createElement(folder?'button':'a')
+ entry.className='entry'
+ entry.innerHTML=tile(group,i)+'<strong></strong>'+(folder?'<small>'+matches.length+'</small>':'')+icon(folder?'chevron':'arrow')
+ entry.querySelector('strong').textContent=group.name
+ row.append(entry)
+ section.append(row)
+ root.append(section)
+ if(!folder){
+  entry.href=group.url
+  entry.target='_blank'
+  entry.rel='noopener noreferrer'
+  entry.title=group.url
+  if(password)row.append(action('dots','Edit link '+group.name,()=>edit(i,true,group)))
+  return
+ }
+ const grid=document.createElement('div')
+ grid.className='grid'
+ grid.id='contents-'+i
+ section.append(grid)
+ entry.setAttribute('aria-controls',grid.id)
+ function expand(open){
+  grid.hidden=!open
+  entry.setAttribute('aria-expanded',open)
+ }
+ expand(Boolean(q)||!collapsed.has(group))
+ entry.onclick=()=>{
+  expand(grid.hidden)
+  if(!q)grid.hidden?collapsed.add(group):collapsed.delete(group)
+ }
  const plus=action('plus','Add link to '+group.name,()=>edit(i,true))
  plus.classList.add('end')
  if(password)row.append(plus,action('dots','Edit category '+group.name,()=>edit(i,false)))
  for(const link of matches){
  const j=group.links.indexOf(link),card=document.createElement('article')
- const type=/frontend/i.test(link.name)?'screen':/backend/i.test(link.name)?'server':({__proto__:null,GitHub:'code',Vercel:'layers',Postman:'chain','MDN Web Docs':'book'})[link.name]||'chain'
- card.innerHTML='<a target="_blank" rel="noopener noreferrer"><div class="row"><div class="tile" style="background:'+colors[(4*i+j)%8]+'">'+icon(type)+'</div>'+icon('arrow')+'</div><b></b><span class="url"></span></a>'
+ card.innerHTML='<a target="_blank" rel="noopener noreferrer"><div class="row">'+tile(link,4*i+j)+icon('arrow')+'</div><b></b><span class="url"></span></a>'
  card.firstChild.href=link.url
  card.querySelector('b').textContent=link.name
  card.querySelector('.url').textContent=link.url.replace(/^https?:\/\//,'').replace(/\/$/,'')
@@ -122,9 +201,8 @@ function render(){
  section.lastChild.append(card)
  }
  if(!group.links.length)section.lastChild.textContent=password?'Use + to add a link.':'No links yet.'
- root.append(section)
  })
- if(!root.children.length)root.innerHTML=q?'<p>No matching links or categories.</p>':!password?'<p>No links shared yet.</p>':'<p>Create a category to get started.</p>'
+ if(!root.children.length)root.innerHTML=q?'<p>No matching links or categories.</p>':!password?'<p>No links shared yet.</p>':'<p>Add a link or create a category to get started.</p>'
 }
 function edit(i,isLink,link){
  const previous=structuredClone(data)
@@ -137,14 +215,19 @@ function edit(i,isLink,link){
  $('details').hidden=!isLink
  url.required=isLink;url.value=link?.url||'';url.setCustomValidity('')
  url.oninput=()=>url.setCustomValidity('')
- select.replaceChildren(...data.map((g,k)=>new Option(g.name,k)))
- if(!data.length)select.add(new Option('General',0))
- select.value=i
+ const style=appearance(item|| (isLink?{}:{links:[]}),link&&group.links?4*i+group.links.indexOf(link):i<0?data.length:i)
+ picker(style)
+ select.replaceChildren(new Option('Standalone link (no folder)','root'))
+ data.forEach((g,k)=>{if(g.links)select.add(new Option(g.name,k))})
+ select.value=group?.links?i:'root'
+ function detach(){
+  if(isLink&&group.links)group.links.splice(group.links.indexOf(link),1)
+  else data.splice(i,1)
+ }
  $('remove').hidden=!item
  $('remove').onclick=()=>{
  if(!confirm(isLink?'Delete this link?':'Delete this category and all its links?'))return
- if(isLink)group.links.splice(group.links.indexOf(link),1)
- else data.splice(i,1)
+ detach()
  commit()
  }
  $('editor').onsubmit=e=>{
@@ -156,15 +239,17 @@ function edit(i,isLink,link){
  dest=new URL(/^[a-z]+:\/\//i.test(raw)?raw:'https://'+raw)
  if(!/^https?:$/.test(dest.protocol)||dest.username||dest.password)throw Error()
  }catch{url.setCustomValidity('Enter a valid HTTP or HTTPS address.');url.reportValidity();return}
- if(!data.length)data.push({name:'General',links:[]})
  const target=data[select.value]
- if(link&&target===group)Object.assign(link,{name,url:dest.href})
+ const updated={name,url:dest.href,...style}
+ if(link&&(target===group||(!target&&!group.links)))Object.assign(link,updated)
  else{
- if(link)group.links.splice(group.links.indexOf(link),1)
- target.links.push({name,url:dest.href})
+  if(link)detach()
+  if(target)target.links.push(updated)
+  else data.push(updated)
  }
- }else if(group)group.name=name
- else data.push({name,links:[]})
+ if(target)collapsed.delete(target)
+ }else if(group)Object.assign(group,{name,...style})
+ else data.push({name,links:[],...style})
  commit()
  }
  $('modal').showModal();field.focus()
@@ -220,7 +305,7 @@ async function load(){
 }
 $('cancel').onclick=()=>$('modal').close()
 $('query').oninput=render
-$('add').onclick=()=>edit(0,true)
+$('add').onclick=()=>edit(-1,true)
 $('category').onclick=()=>edit(data.length,false)
 load()
 </script>

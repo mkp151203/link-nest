@@ -39,7 +39,7 @@ module.exports=async function handler(req,res){
   if(!secret||actual.length!==expected.length||!timingSafeEqual(actual,expected))return res.status(401).end()
   if(req.method==='POST')return res.status(204).end()
   const {version,data}=req.body||{}
-  if(!Number.isSafeInteger(version)||!Array.isArray(data)||!data.every(g=>validName(g?.name)&&Array.isArray(g.links)&&g.links.every(validLink)))return res.status(400).end()
+  if(!Number.isSafeInteger(version)||!Array.isArray(data)||!data.every(g=>Array.isArray(g?.links)?validName(g.name)&&g.links.every(validLink):g?.links===undefined&&validLink(g)))return res.status(400).end()
   const document=JSON.stringify({version:version+1,data})
   if(Buffer.byteLength(document)>500000)return res.status(413).end()
   const ok=await redis('EVAL',save,1,key,version,document)

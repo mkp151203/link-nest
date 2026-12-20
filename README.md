@@ -12,3 +12,9 @@ Public link directory with password-protected editing. No build dependencies.
 Visitors see saved links on page load or refresh. All names and URLs are public. Avoid secrets and signed URLs. The directory starts empty. Links in an earlier standalone HTML file stay in that browser and must be added separately. The admin password remains in page memory until sign-out or reload.
 
 The API stores a single versioned document up to 500 KB. Concurrent edits from stale tabs are rejected. Run tests with Node 22+ using node --test.
+
+## Organize links
+
+Click a folder row to collapse or expand it. Search reveals matching links even in collapsed folders. Standalone rows open their destination in a new tab.
+
+In Admin mode, Add link defaults to Standalone link. Use the plus beside a folder to add directly to it. Edit a link through its three-dot menu to change Location, icon or color. Folder icons and colors are editable too. Existing categories and links need no migration.
