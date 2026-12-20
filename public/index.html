@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Linknest • Shared links</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f8f9fc;color:#191c30;font:15px Arial,sans-serif}
+header{background:white;border-bottom:1px solid #e6e7ef}
+nav,main{width:min(1120px,91%);margin:auto}
+nav,.row,button,.brand,.search{display:flex;align-items:center;gap:10px}
+nav{height:78px;justify-content:space-between}
+.brand{font-weight:750;font-size:23px;letter-spacing:-1px}
+svg{width:19px;height:19px;flex:none}
+.tile{display:grid;place-items:center;width:43px;height:43px;border-radius:12px}
+.tile svg{width:24px;height:24px}
+.brand .tile{background:#6653e8;color:white;width:37px;height:37px;transform:rotate(-7deg)}
+input,select,button,.search{border:1px solid #dedfe9;border-radius:10px;background:white;color:inherit;font:inherit;padding:12px}
+.search{background:#f8f9fc;color:#73798d;padding:0 13px;width:min(330px,50%)}
+.search input{background:none;border:none;padding-left:0;min-width:0;color:#191c30;outline:none}
+.search:focus-within{border-color:#6653e8}
+button{cursor:pointer;font-weight:600;font-size:14px;padding:11px 16px;gap:7px;justify-content:center}
+button:hover{background:#f0effc}
+.primary{background:#6451e5;border-color:transparent;color:white}
+.primary:hover{background:#503ccc}
+h1{font-size:36px;letter-spacing:-1.4px;margin:0 auto 0 0}
+main{padding:52px 0}
+h2{font-size:20px;letter-spacing:-.5px;margin:0;overflow-wrap:anywhere}
+section{margin-top:43px}
+section>.row{margin-bottom:16px}
+section>.row>svg{color:#6855df;fill:#e7e3ff;width:23px;height:23px}
+small{background:#ebeaf4;color:#666680;padding:4px 8px;border-radius:7px;font-weight:bold;font-size:12px}
+.icon{border:0;padding:6px;color:#777e94;background:transparent;border-radius:7px}
+.end{margin-left:auto}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+article{background:white;position:relative;border:1px solid #e1e3ed;border-radius:16px;box-shadow:0 2px 4px #26214c05;transition:.16s}
+article:hover{border-color:#b3a9fa;box-shadow:0 5px 15px #2922570d;transform:translateY(-2px)}
+a{display:block;padding:21px;text-decoration:none;color:inherit}
+a .row{justify-content:space-between;color:#9297ab}
+b,span.url{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+b{font-size:17px;margin:23px 0 7px;letter-spacing:-.35px}
+.url{font-size:13px;color:#72798d;margin-right:28px}
+article button{position:absolute;right:12px;bottom:13px}
+dialog{width:min(420px,92%);border:none;border-radius:18px;padding:26px;color:inherit}
+dialog::backdrop{background:#15153255}
+label{display:block;margin:20px 0;font-weight:bold;font-size:14px}
+input,select{display:block;width:100%;font-weight:400}
+label>*{margin-top:7px}
+[hidden]{display:none!important}
+#remove{color:#b92346;border:none;padding:10px 4px}
+p{color:#70758a}
+@media(max-width:950px){.grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:650px){main{padding-top:30px}.toolbar{flex-wrap:wrap}h1{width:100%;margin-bottom:10px}.toolbar button{flex:auto;padding:11px 6px}section{margin-top:32px}.grid{grid-template-columns:1fr;gap:10px}a{padding:16px 48px 16px 76px}a .row{position:absolute;left:16px;top:14px}a .row>svg{display:none}b{margin:0 0 5px}article button{bottom:20px}h2{font-size:18px}}
+</style>
+<header><nav><div class="brand"><div class="tile" id="logo"></div>Linknest</div><div class="search"><input id="query" type="search" aria-label="Search links" placeholder="Search links..."></div></nav></header>
+<main>
+<div class="row toolbar"><h1>Shared links</h1><button id="admin" disabled>Admin</button><button hidden id="category">New category</button><button hidden id="add" class="primary">Add link</button></div>
+<div id="groups" aria-live="polite">Loading links…</div>
+<dialog id="login"><form id="auth"><h2>Manage shared links</h2>
+<label>Admin password<input type="password" id="password" required autocomplete="current-password"></label>
+<div class="row"><button type="button" class="end" id="back">Cancel</button><button class="primary">Sign in</button></div></form></dialog>
+</main>
+<dialog id="modal"><form id="editor">
+<h2 id="heading"></h2>
+<label><span id="caption"></span><input required maxlength="100" id="titleField" pattern=".*\S.*"></label>
+<div id="details">
+<label>URL<input id="address" placeholder="https://example.com" inputmode="url"></label>
+<label>Category<select id="choice"></select></label>
+</div>
+<div class="row"><button type="button" id="remove">Delete</button><button type="button" class="end" id="cancel">Cancel</button><button class="primary" id="save">Save</button></div>
+</form></dialog>
+<script>
+const $=id=>document.getElementById(id)
+const paths={
+chain:'M10 13a5 5 0 0 0 7 .1l4-4a5 5 0 0 0-7-7l-2 2 M14 11a5 5 0 0 0-7-.1l-4 4a5 5 0 0 0 7 7l2-2',
+search:'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6',
+folder:'M2 6q0-2 2-2h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2Z',
+plus:'M5 12h14M12 5v14',arrow:'M6 18 18 6M7 6h11v11',
+dots:'M5 12h.2M12 12h.2M19 12h.2',
+screen:'M3 4h18v13H3zM12 17v4M8 21h8',
+server:'M3 3h18v7H3zM3 14h18v7H3zM7 6.5h1M7 17.5h1',
+code:'M7 7l-5 5 5 5M17 7l5 5-5 5M14 4l-4 16',
+layers:'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5',
+book:'M5 21V5q0-2 2-2h12v15H8q-3 0-3 3h14M9 8h6'
+}
+function icon(key){return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="'+(key==='dots'?3:1.8)+'" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[key]+'"/></svg>'}
+$('logo').innerHTML=icon('chain')
+$('query').insertAdjacentHTML('beforebegin',icon('search'))
+$('category').insertAdjacentHTML('afterbegin',icon('folder'))
+$('add').insertAdjacentHTML('afterbegin',icon('plus'))
+let data=[],version=0,password='',ready=false
+const colors=['#ebe7ff;color:#7053de','#def5ed;color:#138561','#e1edff;color:#3474da','#ffebdc;color:#dd712a','#efe5ff;color:#934ad0','#e0f4fb;color:#1288ad','#ffe5e9;color:#d94e67','#e9ebf2;color:#465271']
+function action(symbol,label,fn){
+ const btn=document.createElement('button')
+ btn.className='icon';btn.title=label;btn.setAttribute('aria-label',label)
+ btn.innerHTML=icon(symbol);btn.onclick=fn;return btn
+}
+function render(){
+ if(!ready)return
+ $('category').hidden=$('add').hidden=!password
+ $('admin').textContent=password?'Sign out':'Admin'
+ const q=$('query').value.trim().toLowerCase(),root=$('groups')
+ root.replaceChildren()
+ data.forEach((group,i)=>{
+ const matches=group.links.filter(l=>[group.name,l.name,l.url].join(' ').toLowerCase().includes(q))
+ if(q&&!matches.length&&!group.name.toLowerCase().includes(q))return
+ const section=document.createElement('section')
+ section.innerHTML='<div class="row">'+icon('folder')+'<h2></h2><small>'+matches.length+'</small></div><div class="grid"></div>'
+ const row=section.firstChild
+ row.querySelector('h2').textContent=group.name
+ const plus=action('plus','Add link to '+group.name,()=>edit(i,true))
+ plus.classList.add('end')
+ if(password)row.append(plus,action('dots','Edit category '+group.name,()=>edit(i,false)))
+ for(const link of matches){
+ const j=group.links.indexOf(link),card=document.createElement('article')
+ const type=/frontend/i.test(link.name)?'screen':/backend/i.test(link.name)?'server':({__proto__:null,GitHub:'code',Vercel:'layers',Postman:'chain','MDN Web Docs':'book'})[link.name]||'chain'
+ card.innerHTML='<a target="_blank" rel="noopener noreferrer"><div class="row"><div class="tile" style="background:'+colors[(4*i+j)%8]+'">'+icon(type)+'</div>'+icon('arrow')+'</div><b></b><span class="url"></span></a>'
+ card.firstChild.href=link.url
+ card.querySelector('b').textContent=link.name
+ card.querySelector('.url').textContent=link.url.replace(/^https?:\/\//,'').replace(/\/$/,'')
+ if(password)card.append(action('dots','Edit link '+link.name,()=>edit(i,true,link)))
+ section.lastChild.append(card)
+ }
+ if(!group.links.length)section.lastChild.textContent=password?'Use + to add a link.':'No links yet.'
+ root.append(section)
+ })
+ if(!root.children.length)root.innerHTML=q?'<p>No matching links or categories.</p>':!password?'<p>No links shared yet.</p>':'<p>Create a category to get started.</p>'
+}
+function edit(i,isLink,link){
+ const previous=structuredClone(data)
+ const commit=()=>persist(previous)
+ const group=data[i],item=isLink?link:group
+ const field=$('titleField'),url=$('address'),select=$('choice')
+ $('heading').textContent=(item?'Edit ':isLink?'Add ':'New ')+(isLink?'link':'category')
+ $('caption').textContent=isLink?'Application name':'Category name'
+ field.value=item?.name||''
+ $('details').hidden=!isLink
+ url.required=isLink;url.value=link?.url||'';url.setCustomValidity('')
+ url.oninput=()=>url.setCustomValidity('')
+ select.replaceChildren(...data.map((g,k)=>new Option(g.name,k)))
+ if(!data.length)select.add(new Option('General',0))
+ select.value=i
+ $('remove').hidden=!item
+ $('remove').onclick=()=>{
+ if(!confirm(isLink?'Delete this link?':'Delete this category and all its links?'))return
+ if(isLink)group.links.splice(group.links.indexOf(link),1)
+ else data.splice(i,1)
+ commit()
+ }
+ $('editor').onsubmit=e=>{
+ e.preventDefault()
+ const name=field.value.trim()
+ if(isLink){
+ let dest,raw=url.value.trim()
+ try{
+ dest=new URL(/^[a-z]+:\/\//i.test(raw)?raw:'https://'+raw)
+ if(!/^https?:$/.test(dest.protocol)||dest.username||dest.password)throw Error()
+ }catch{url.setCustomValidity('Enter a valid HTTP or HTTPS address.');url.reportValidity();return}
+ if(!data.length)data.push({name:'General',links:[]})
+ const target=data[select.value]
+ if(link&&target===group)Object.assign(link,{name,url:dest.href})
+ else{
+ if(link)group.links.splice(group.links.indexOf(link),1)
+ target.links.push({name,url:dest.href})
+ }
+ }else if(group)group.name=name
+ else data.push({name,links:[]})
+ commit()
+ }
+ $('modal').showModal();field.focus()
+}
+async function persist(previous){
+ const modal=$('modal')
+ modal.inert=true
+ try{
+  const response=await fetch('/api/links',{method:'PUT',headers:{Authorization:'Bearer '+password,'Content-Type':'application/json'},body:JSON.stringify({version,data})})
+  if(response.status===409){alert('Another tab saved changes. Reloading the latest links.');location.reload();return}
+  if(!response.ok)throw Error()
+  version++
+  $('query').value=''
+ }catch{
+  data=previous
+  alert('Could not confirm the save. Refresh to check the shared directory.')
+ }finally{
+  modal.inert=false
+  modal.close()
+  render()
+ }
+}
+$('modal').oncancel=e=>{if($('modal').inert)e.preventDefault()}
+$('admin').onclick=()=>{
+ if(password){password='';render()}
+ else $('login').showModal()
+}
+$('back').onclick=()=>$('login').close()
+$('login').onclose=()=>$('auth').reset()
+$('auth').onsubmit=async e=>{
+ e.preventDefault()
+ const value=$('password').value
+ try{
+  const response=await fetch('/api/links',{method:'POST',headers:{Authorization:'Bearer '+value}})
+  if(response.status!==204)throw Error()
+  if(!$('login').open)return
+  password=value
+  $('login').close()
+  render()
+ }catch{alert('Sign-in failed. Check the admin password and connection.')}
+}
+async function load(){
+ try{
+  const response=await fetch('/api/links')
+  if(!response.ok)throw Error()
+  const result=await response.json()
+  data=result.data
+  version=result.version
+  ready=true
+  $('admin').disabled=false
+  render()
+ }catch{$('groups').textContent='Unable to load shared links. Check the storage connection and refresh.'}
+}
+$('cancel').onclick=()=>$('modal').close()
+$('query').oninput=render
+$('add').onclick=()=>edit(0,true)
+$('category').onclick=()=>edit(data.length,false)
+load()
+</script>
+</html>

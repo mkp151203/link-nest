@@ -1,0 +1,14 @@
+# Linknest
+
+Public link directory with password-protected editing. No build dependencies.
+
+## Deploy on Vercel
+
+1. Import the GitHub repository into Vercel. Use Other as the framework and leave build settings at defaults.
+2. Connect an Upstash Redis database through Vercel Marketplace under Storage. Ensure the project has UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN (or KV_REST_API_URL and KV_REST_API_TOKEN). Use a dedicated database with eviction disabled.
+3. In Settings → Environment Variables, set ADMIN_PASSWORD to a long random password from a password manager for Production. Keep secrets out of Git and use separate storage for previews.
+4. Deploy or redeploy after setting variables. Open the production URL, select Admin, sign in and add a category and links. Sign out when finished. Verify the URL in a private window.
+
+Visitors see saved links on page load or refresh. All names and URLs are public. Avoid secrets and signed URLs. The directory starts empty. Links in an earlier standalone HTML file stay in that browser and must be added separately. The admin password remains in page memory until sign-out or reload.
+
+The API stores a single versioned document up to 500 KB. Concurrent edits from stale tabs are rejected. Run tests with Node 22+ using node --test.
