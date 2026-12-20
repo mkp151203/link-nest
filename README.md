@@ -15,7 +15,7 @@ The API stores a single versioned document up to 500 KB. Concurrent edits from s
 
 ## Organize links
 
-Click a folder row to collapse or expand it. Search reveals matching links even in collapsed folders. Standalone rows open their destination in a new tab.
+Groups and folders start collapsed on every page load. Click a group heading or folder row to expand or collapse it. Search reveals matching links even in collapsed folders. Standalone rows open their destination in a new tab.
 
 In Admin mode, Add link defaults to Standalone link. Use the plus beside a folder to add directly to it. Edit a link through its three-dot menu to change Location, icon or color. Folder icons and colors are editable too. Existing categories and links need no migration.
 

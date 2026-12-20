@@ -12,6 +12,7 @@ function editTeam(old){
   const previous=snapshot()
   if(!old)teams.push(name)
   else{
+   if(openTeams.delete(old)&&name)openTeams.add(name)
    teams.splice(teams.indexOf(old),1,...(name?[name]:[]))
    for(const entry of data)if(entry.team===old)entry.team=name
   }
@@ -32,7 +33,10 @@ function editTeam(old){
  }
  dialog.showModal()
 }
-function teamPanel(name){
+const openTeams=new Set()
+function teamPanel(name,index,searching){
+ const contents=document.createElement('div')
+ contents.id='team-contents-'+index
  const panel=document.createElement('div')
  panel.className='team'
  panel.dataset.team=name
@@ -40,11 +44,26 @@ function teamPanel(name){
   const header=document.createElement('div')
   header.className='row teamTitle'
   const title=document.createElement('h2')
-  title.textContent=name||'Ungrouped'
+  const toggle=document.createElement('button')
+  toggle.className='teamToggle'
+  toggle.innerHTML=icon('chevron')
+  toggle.append(name||'Ungrouped')
+  toggle.setAttribute('aria-controls',contents.id)
+  function expand(open){
+   contents.hidden=!open
+   toggle.setAttribute('aria-expanded',open)
+  }
+  expand(searching||openTeams.has(name))
+  toggle.onclick=()=>{
+   expand(contents.hidden)
+   if(!searching)contents.hidden?openTeams.delete(name):openTeams.add(name)
+  }
+  title.append(toggle)
   header.append(title)
   if(password&&name)header.append(action('dots','Edit group '+name,()=>editTeam(name)))
   panel.append(header)
  }
+ panel.append(contents)
  return panel
 }
 

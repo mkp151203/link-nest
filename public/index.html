@@ -70,7 +70,11 @@ section>.row{margin:0;padding-right:12px;gap:4px}
 
 .toolbar{flex-wrap:wrap}
 .teamTitle{margin-top:28px;color:#59517c}
-.teamTitle h2{font-size:18px;letter-spacing:0}
+.teamTitle h2{flex:1;min-width:0}
+.teamToggle{width:100%;justify-content:flex-start;border:0;background:transparent;font-size:18px;text-align:left;overflow-wrap:anywhere;padding:10px 4px}
+.teamToggle svg{color:#6855df}
+.teamToggle[aria-expanded=true] svg{transform:rotate(90deg)}
+.teamTitle{margin-top:10px;border-bottom:1px solid #dedfe9}
 .team{padding:1px 0;border-radius:12px}
 .team p{border:1px dashed #c7c9dd;border-radius:12px;padding:18px;text-align:center}
 .grip{touch-action:none;cursor:grab;margin-left:6px;user-select:none}
@@ -137,7 +141,7 @@ function action(symbol,label,fn){
 }
 const symbols=['folder','chain','screen','server','code','layers','book','star','globe','chart','mail']
 const hues=['Purple','Green','Blue','Orange','Violet','Cyan','Rose','Slate']
-const collapsed=new WeakSet()
+const openFolders=new WeakSet()
 function appearance(item,i){
  const name=item?.name||''
  const auto=item?.links?'folder':/frontend/i.test(name)?'screen':/backend/i.test(name)?'server':/docs/i.test(name)?'book':/github/i.test(name)?'code':'chain'
@@ -171,7 +175,7 @@ function render(){
  $('admin').textContent=password?'Sign out':'Admin'
  const q=$('query').value.trim().toLowerCase(),root=$('groups')
  root.replaceChildren()
- const panels=new Map([...teams,''].map(name=>[name,teamPanel(name)]))
+ const panels=new Map([...teams,''].map((name,index)=>[name,teamPanel(name,index,Boolean(q))]))
  data.forEach((group,i)=>{
  const folder=Array.isArray(group.links)
  const matches=(folder?group.links:[group]).filter(l=>[group.team,group.name,l.name,l.url].join(' ').toLowerCase().includes(q))
@@ -187,7 +191,7 @@ function render(){
  section.append(row)
  section.dataset.index=i
  if(password&&!q)row.prepend(dragHandle(group,section))
- panels.get(group.team||'').append(section)
+ panels.get(group.team||'').lastElementChild.append(section)
  if(!folder){
   entry.href=group.url
   entry.target='_blank'
@@ -205,10 +209,10 @@ function render(){
   grid.hidden=!open
   entry.setAttribute('aria-expanded',open)
  }
- expand(Boolean(q)||!collapsed.has(group))
+ expand(Boolean(q)||openFolders.has(group))
  entry.onclick=()=>{
   expand(grid.hidden)
-  if(!q)grid.hidden?collapsed.add(group):collapsed.delete(group)
+  if(!q)grid.hidden?openFolders.delete(group):openFolders.add(group)
  }
  const plus=action('plus','Add link to '+group.name,()=>edit(i,true))
  plus.classList.add('end')
@@ -229,7 +233,7 @@ function render(){
    if(!password||q||!teams.length)continue
    const hint=document.createElement('p')
    hint.textContent='Drag folders or standalone links here'
-   panel.append(hint)
+   panel.lastElementChild.append(hint)
   }
   root.append(panel)
  }
@@ -284,7 +288,7 @@ function edit(i,isLink,link){
   if(target)target.links.push(updated)
   else data.push(updated)
  }
- if(target)collapsed.delete(target)
+ if(target)openFolders.add(target)
  }else if(group)Object.assign(group,{name,team:team.value,...style})
  else data.push({name,team:team.value,links:[],...style})
  commit()
